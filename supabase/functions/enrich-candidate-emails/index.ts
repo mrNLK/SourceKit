@@ -5,6 +5,8 @@ import { requireAuth, authErrorResponse } from "../_shared/auth.ts";
 import { airscaleFindEmail } from "../_shared/providers/clients.ts";
 import { buildAirscaleEmailInput } from "../_shared/providers/requests.ts";
 import { AIRSCALE_MAX_BATCH, isAirscaleEnabled } from "../_shared/providers/flags.ts";
+import { classifyContactEmail, companyKeyFromEmail, estimateEmailCredits, evaluateSpend } from "../_shared/sourcing-policy.ts";
+import { readSpendStatus, recordSpend } from "../_shared/spend-ledger.ts";
 
 /**
  * Shortlist-only email enrichment via Airscale (POST https://api.airscale.io/v1/email).
@@ -27,13 +29,21 @@ serve(async (req) => {
     const ids: string[] = Array.isArray(body.candidate_ids) ? body.candidate_ids.filter((x: unknown) => typeof x === "string") : [];
     if (!ids.length) return reply({ error: "candidate_ids required" }, 400);
     if (ids.length > AIRSCALE_MAX_BATCH) return reply({ error: `At most ${AIRSCALE_MAX_BATCH} candidates per call (shortlist only)` }, 400);
+    const quote = { searchUsd: 0, emailCredits: estimateEmailCredits(ids.length), firecrawlCredits: 0 };
+    if (body.confirmed !== true) {
+      return reply({ error: "needs_confirmation", message: `Confirm before spending: up to ${quote.emailCredits} email credits if every lookup finds an address. Misses are free. Work addresses are not saved.`, estimate: quote }, 409);
+    }
 
     const supabase = createClient(getEnv("SUPABASE_URL")!, getEnv("SUPABASE_SERVICE_ROLE_KEY")!);
+    const spend = await readSpendStatus(supabase, user.id, user.email, getEnv);
+    const decision = evaluateSpend({ status: spend, quote, confirmed: true });
+    if (!decision.allowed) return reply({ error: decision.code, message: decision.message, spend }, decision.code === "ledger_unavailable" ? 503 : 402);
     const { data: rows, error } = await supabase.from("sourced_candidates").select("*").eq("user_id", user.id).in("id", ids);
     if (error) throw new Error(error.message);
 
     const apiKey = getEnv("AIRSCALE_API_KEY")!;
     let found = 0;
+    let charged = 0;
     // Look up all candidates concurrently (bounded) instead of one at a time.
     const lookup = async (r: any): Promise<{ id: string; status: string; email?: string | null }> => {
       if ((r.emails || []).length) return { id: r.id, status: "already_has_email", email: r.emails[0] };
@@ -43,17 +53,24 @@ serve(async (req) => {
         const res = await airscaleFindEmail(apiKey, input);
         const now = new Date().toISOString();
         if (res.status === "success" && res.email) {
-          found++;
-          await Promise.all([
-            supabase.from("sourced_candidates").update({
-              emails: [res.email.toLowerCase()], email_provider: "airscale", email_status: res.email_status ?? "valid", email_checked_at: now, updated_at: now,
-            }).eq("id", r.id).eq("user_id", user.id),
-            supabase.from("candidate_source_hits").insert({ candidate_id: r.id, user_id: user.id, provider: "airscale", snippet: res.email_status ?? null }),
-          ]);
+          charged++;
+          const verdict = classifyContactEmail(res.email, { companyDomain: r.company_domain, companyName: r.current_company });
+          if (verdict.disposition === "personal") {
+            found++;
+            await Promise.all([
+              supabase.from("sourced_candidates").update({
+                emails: [verdict.email], email_provider: "airscale", email_status: "personal", email_checked_at: now, updated_at: now,
+              }).eq("id", r.id).eq("user_id", user.id),
+              supabase.from("candidate_source_hits").insert({ candidate_id: r.id, user_id: user.id, provider: "airscale", snippet: "personal" }),
+            ]);
+            return { id: r.id, status: "success", email: verdict.email };
+          }
+          await supabase.from("sourced_candidates").update({ email_status: verdict.status, email_checked_at: now }).eq("id", r.id).eq("user_id", user.id);
+          return { id: r.id, status: verdict.status, email: null };
         } else {
           await supabase.from("sourced_candidates").update({ email_status: res.status, email_checked_at: now }).eq("id", r.id).eq("user_id", user.id);
         }
-        return { id: r.id, status: res.status, email: res.email };
+        return { id: r.id, status: res.status, email: null };
       } catch (e) {
         console.error("airscale error:", e instanceof Error ? e.message : e);
         return { id: r.id, status: "error" };
@@ -66,7 +83,12 @@ serve(async (req) => {
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, list.length) }, async () => {
       while (next < list.length) { const i = next++; results[i] = await lookup(list[i]); }
     }));
-    return reply({ results, found, est_credits: found * 2 });
+    if (charged > 0) {
+      await recordSpend(supabase, {
+        user_id: user.id, company_key: companyKeyFromEmail(user.email), kind: "email", provider: "airscale", amount_usd: 0, units: charged * 2, note: "personal email lookup",
+      });
+    }
+    return reply({ results, found, est_credits: charged * 2 });
   } catch (e) {
     const authResp = authErrorResponse(e, getCorsHeaders(req));
     if (authResp) return authResp;

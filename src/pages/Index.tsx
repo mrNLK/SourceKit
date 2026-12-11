@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import DashboardLayout, { type ActiveTab } from "@/components/DashboardLayout";
 import SearchTab from "@/components/SearchTab";
+import SourcingDesk from "@/components/sourcing/SourcingDesk";
 import WatchlistTab from "@/components/WatchlistTab";
 import type { ResearchState } from "@/components/ResearchTab";
 import { toast } from "@/hooks/use-toast";
@@ -63,13 +64,13 @@ const Index = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     try {
       const saved = localStorage.getItem("sourcekit-active-tab");
-      if (saved && ["search", "people", "research", "history", "pipeline", "watchlist", "bulk", "websets", "settings", "guide"].includes(saved)) {
+      if (saved && ["source", "search", "people", "research", "history", "pipeline", "watchlist", "bulk", "websets", "settings", "guide"].includes(saved)) {
         return saved as ActiveTab;
       }
     } catch {
-      return "research";
+      return "source";
     }
-    return "research";
+    return "source";
   });
   const [rerunQuery, setRerunQuery] = useState<string | undefined>();
   const [rerunExpanded, setRerunExpanded] = useState<string | undefined>();
@@ -126,6 +127,9 @@ const Index = () => {
   return (
     <DashboardLayout activeTab={activeTab} onTabChange={setActiveTab}>
       {/* Keep SearchTab always mounted to preserve results across tab switches (B1 fix) */}
+      <div style={{ display: activeTab === "source" ? undefined : "none" }}>
+        <SourcingDesk />
+      </div>
       <div style={{ display: activeTab === "search" ? undefined : "none" }}>
         <SearchTab
           key={rerunKey}

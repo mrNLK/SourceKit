@@ -23,12 +23,12 @@ describe("candidateSources service", () => {
     const [url, init] = f.mock.calls[0];
     expect(url).toBe("https://test.supabase.co/functions/v1/source-candidates");
     expect((init!.headers as Record<string, string>).Authorization).toBe("Bearer user-jwt");
-    expect(JSON.parse(init!.body as string)).toEqual({ query: "ml", sources: ["exa", "harmonic"] });
+    expect(JSON.parse(init!.body as string)).toEqual({ query: "ml", sources: ["exa", "harmonic"], confirmed: true });
   });
   it("deep search start/status use map-company-talent actions", async () => {
     const f = mockFetch({ run_id: "r1", engine: "webset", external_run_id: "w", status: "running", est_cost_usd: null });
     await mod.startDeepSearch({ role: "SRE" });
-    expect(JSON.parse(f.mock.calls[0][1]!.body as string)).toEqual({ action: "start", role: "SRE" });
+    expect(JSON.parse(f.mock.calls[0][1]!.body as string)).toEqual({ action: "start", confirmed: true, role: "SRE" });
     mockFetch({ status: "idle", is_active: false, candidates: [] });
     await mod.getDeepSearchStatus("r1");
   });

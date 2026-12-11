@@ -7,9 +7,9 @@ interface ExampleRolesProps {
 }
 
 const EXAMPLES = [
-  { title: "Staff ML Engineer", company: "Anthropic" },
-  { title: "Founding Engineer", company: "Series A AI startup" },
-  { title: "Staff Backend Engineer", company: "Stripe" },
+  { title: "Staff payments engineer", company: "" },
+  { title: "Applied research engineer", company: "" },
+  { title: "Platform engineer", company: "" },
 ];
 
 const ExampleRoles = ({ inputMode, onSelect }: ExampleRolesProps) => (
@@ -18,7 +18,7 @@ const ExampleRoles = ({ inputMode, onSelect }: ExampleRolesProps) => (
     <p className="font-display text-sm text-muted-foreground mb-1">
       {inputMode === "jd" ? "Paste a job description URL or text above" : "Enter a role and company above"}
     </p>
-    <p className="text-xs text-muted-foreground font-body mb-4">AI will build a complete sourcing strategy with target repos, companies to poach from, skills, and EEA signals</p>
+    <p className="text-xs text-muted-foreground font-body mb-4">Builds a sourcing strategy with repositories, companies, skills, and public evidence to check</p>
     {inputMode === "manual" && (
       <div className="space-y-2">
         <p className="text-[11px] font-display text-muted-foreground uppercase tracking-wider">Try an example</p>
@@ -26,7 +26,7 @@ const ExampleRoles = ({ inputMode, onSelect }: ExampleRolesProps) => (
           {EXAMPLES.map((ex) => (
             <button key={ex.title + ex.company} onClick={() => onSelect(ex.title, ex.company)}
               className="text-xs font-display px-3 py-1.5 rounded-full border border-border text-muted-foreground hover:text-primary hover:border-primary/30 transition-colors">
-              {ex.title} @ {ex.company}
+              {ex.company ? `${ex.title} at ${ex.company}` : ex.title}
             </button>
           ))}
         </div>

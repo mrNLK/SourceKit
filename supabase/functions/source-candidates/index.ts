@@ -15,6 +15,8 @@ import {
 } from "../_shared/providers/requests.ts";
 import { clamp, exaMaxResults, harmonicBaseUrl, isHarmonicEnabled, isParallelPeopleEnabled } from "../_shared/providers/flags.ts";
 import { COST } from "../_shared/providers/persist.ts";
+import { companyKeyFromEmail, estimateSourceCost, evaluateSpend, round4 } from "../_shared/sourcing-policy.ts";
+import { readSpendStatus, recordSpend } from "../_shared/spend-ledger.ts";
 import { persistCandidates } from "../_shared/providers/store.ts";
 import type { UnifiedCandidate } from "../_shared/providers/candidate.ts";
 import { evidenceBoost, firecrawlDiscover, firecrawlScrapeEvidence, isFirecrawlEnabled, isPersonalSiteUrl, FIRECRAWL_LIMITS } from "../_shared/providers/firecrawl.ts";
@@ -77,15 +79,17 @@ serve(async (req) => {
     // Lightweight capability probe (no usage charge): which sources are enabled server-side.
     const probe = await req.clone().json().catch(() => ({}));
     if (probe && probe.probe === true) {
-      await requireAuth(req);
+      const { user } = await requireAuth(req);
       const ge = (n: string) => Deno.env.get(n);
+      const supabase = createClient(ge("SUPABASE_URL")!, ge("SUPABASE_SERVICE_ROLE_KEY")!);
+      const spend = await readSpendStatus(supabase, user.id, user.email, ge).catch(() => null);
       return new Response(JSON.stringify({ enabled: {
         exa: !!ge("EXA_API_KEY"),
         parallel: isParallelPeopleEnabled(ge) && !!ge("PARALLEL_API_KEY"),
         harmonic: isHarmonicEnabled(ge),
         github: true,
         firecrawl: isFirecrawlEnabled(ge),
-      } }), { headers });
+      }, spend }), { headers });
     }
     const { user } = await requireAuth(req, { usage: "search" });
     const body = await req.json().catch(() => ({}));
@@ -108,17 +112,38 @@ serve(async (req) => {
     };
 
     const nl = buildPeopleQuery(query, filters);
+    const supabase = createClient(getEnv("SUPABASE_URL")!, getEnv("SUPABASE_SERVICE_ROLE_KEY")!);
+    const planned = (["exa", "parallel", "harmonic", "github", "firecrawl"] as SourceName[])
+      .filter((source) => requested.has(source) && enabled[source])
+      .map((source) => ({ source, ...estimateSourceCost(source, source === "exa" ? Math.min(exaMaxResults(getEnv), limit) : limit) }));
+    const quote = {
+      searchUsd: round4(planned.reduce((sum, item) => sum + item.usd, 0)),
+      emailCredits: 0,
+      firecrawlCredits: planned.reduce((sum, item) => sum + item.firecrawlCredits, 0),
+    };
+    const spend = await readSpendStatus(supabase, user.id, user.email, getEnv);
+    const decision = evaluateSpend({ status: spend, quote, confirmed: body.confirmed === true });
+    if (decision.code === "needs_confirmation") {
+      return new Response(JSON.stringify({ error: "needs_confirmation", message: decision.message, estimate: quote, spend }), { status: 409, headers });
+    }
+    const paidBlocked = !decision.allowed;
     const tasks: { source: SourceName; run: () => Promise<{ candidates: UnifiedCandidate[]; cost: number; total?: number | null; detail?: Record<string, unknown> }> }[] = [];
-    if (requested.has("exa") && enabled.exa) {
+    const allow = (source: SourceName) => {
+      if (!requested.has(source) || !enabled[source]) return false;
+      const cost = planned.find((item) => item.source === source);
+      return !(paidBlocked && cost && (cost.usd > 0 || cost.firecrawlCredits > 0));
+    };
+
+    if (allow("exa")) {
       const n = Math.min(exaMaxResults(getEnv), limit);
       tasks.push({ source: "exa", run: async () => ({ candidates: await exaPeopleSearch(getEnv("EXA_API_KEY")!, nl, { numResults: n }), cost: COST.exaSearch(n) }) });
     }
-    if (requested.has("parallel") && enabled.parallel) {
+    if (allow("parallel")) {
       const n = Math.max(limit, 100); // first 100 results are included in the per-request price
       tasks.push({ source: "parallel", run: async () => ({ candidates: await parallelEntitySearchPeople(getEnv("PARALLEL_API_KEY")!, nl, n), cost: COST.parallelEntitySearch(n) }) });
     }
     const harmonicCfg: HarmonicConfig | null = enabled.harmonic ? { apiKey: getEnv("HARMONIC_API_KEY")!, baseUrl: harmonicBaseUrl(getEnv) } : null;
-    if (requested.has("harmonic") && harmonicCfg) {
+    if (allow("harmonic") && harmonicCfg) {
       tasks.push({ source: "harmonic", run: async () => {
         const found: UnifiedCandidate[] = [];
         if (personName) found.push(...await harmonicPeopleByName(harmonicCfg, personName, 10));
@@ -132,14 +157,14 @@ serve(async (req) => {
         return { candidates: found, cost: 0 };
       } });
     }
-    if (requested.has("github") && enabled.github) {
+    if (allow("github")) {
       tasks.push({ source: "github", run: async () => {
         const r = await githubContributorSearch(getEnv("GITHUB_TOKEN"), buildGithubRepoQueries(query, filters), { repos: 3, perRepo: 10, maxUsers: Math.min(30, limit), keywords: extractSearchTerms(query, filters).keywords });
         return { candidates: r.candidates, cost: 0, detail: { repos: r.repos, rejected: r.rejected } };
       } });
     }
 
-    if (requested.has("firecrawl") && enabled.firecrawl) {
+    if (allow("firecrawl")) {
       tasks.push({ source: "firecrawl", run: async () => {
         const fq = [query, ...(filters.skills || []).slice(0, 4)].filter(Boolean).join(" ");
         const r = await firecrawlDiscover(getEnv("FIRECRAWL_API_KEY")!, fq, {
@@ -153,6 +178,9 @@ serve(async (req) => {
     }
 
     if (!tasks.length) {
+      if (paidBlocked) {
+        return new Response(JSON.stringify({ error: decision.code, message: decision.message, estimate: quote, spend }), { status: decision.code === "ledger_unavailable" ? 503 : 402, headers });
+      }
       return new Response(JSON.stringify({ error: "No enabled people sources for this request", enabled }), { status: 422, headers });
     }
 
@@ -180,6 +208,25 @@ serve(async (req) => {
         sources[s] = { count: 0, est_cost_usd: 0, ms: timings[s], error: msg.slice(0, 200) };
       }
     });
+    if (paidBlocked) {
+      for (const item of planned) {
+        if ((item.usd > 0 || item.firecrawlCredits > 0) && !sources[item.source]) {
+          sources[item.source] = { count: 0, est_cost_usd: 0, error: decision.message.slice(0, 200) };
+        }
+      }
+    }
+    const companyKey = companyKeyFromEmail(user.email);
+    for (const [name, info] of Object.entries(sources)) {
+      if (info.error || info.est_cost_usd <= 0) continue;
+      await recordSpend(supabase, {
+        user_id: user.id, company_key: companyKey, kind: "search", provider: name, amount_usd: info.est_cost_usd, units: 0, note: "people search",
+      });
+    }
+    if (sources.firecrawl && !sources.firecrawl.error) {
+      await recordSpend(supabase, {
+        user_id: user.id, company_key: companyKey, kind: "firecrawl", provider: "firecrawl", amount_usd: 0, units: 2, note: "people search",
+      });
+    }
     const all = priority.flatMap((s) => bySource.get(s) || []);
 
     // Optional: resolve top LinkedIn candidates to Harmonic people so they dedup by Harmonic URN.
@@ -203,7 +250,6 @@ serve(async (req) => {
     timings.github_name_lookup = Date.now() - tNames;
     const githubMatched = handles.filter((r) => r.status === "fulfilled" && r.value).length;
 
-    const supabase = createClient(getEnv("SUPABASE_URL")!, getEnv("SUPABASE_SERVICE_ROLE_KEY")!);
     const persist = body.persist !== false;
     let candidates: unknown[];
     const tPersist = Date.now();
