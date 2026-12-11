@@ -1,61 +1,89 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SourceKit Pilot Guide</title><meta name="theme-color" content="#163B63"><style>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SourceKit guide</title><meta name="theme-color" content="#163B63"><style>
 :root{--bg:#F6F7F9;--title:#163B63;--sect:#1F4E79;--body:#172A3A;--muted:#667085;--line:#D8DEE8;--wash:#EEF3F8;--zebra:#F4F6FA}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--body);font:16px/1.55 Lato,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:720px;margin:32px auto 56px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 3px rgba(16,24,40,.06);padding:36px 44px 30px}
 h1{color:var(--title);font-size:32px;line-height:1.2;margin:0 0 6px}
 .sub{color:var(--muted);font-size:14.5px;margin:0 0 18px}
 p{margin:0 0 10px}
-.bar{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 8px}
-.btn{display:inline-block;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--sect);font-size:14.5px;font-weight:700;text-decoration:none}
-.btn.primary{background:var(--title);color:#fff;border-color:var(--title)}
 h2{color:var(--sect);font-size:13px;letter-spacing:.1em;margin:28px 0 12px;padding-top:22px;border-top:1px solid var(--line)}
 ol.quick{margin:0;padding-left:24px}ol.quick li{margin:0 0 8px;padding-left:4px}
 .step{padding:24px 0;border-top:1px solid var(--line)}
 h2+.step{border-top:0;padding-top:4px}
-.top{padding-bottom:18px;border-bottom:1px solid var(--line)}.top h1{margin:0}.top .bar{margin:16px 0 0}
-.top+.step{border-top:0;padding-top:22px}
-.step figure{margin:0 0 12px}
 .step h3{display:flex;align-items:center;gap:12px;color:var(--sect);font-size:20px;line-height:1.3;margin:0 0 12px}
 .num{flex:none;width:36px;height:36px;border-radius:50%;background:var(--sect);color:#fff;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center}
-figure{margin:18px 0}
-img{display:block;width:100%;height:auto;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .why{background:var(--wash);border-left:3px solid var(--sect);border-radius:8px;padding:10px 16px;margin:12px 0 0}
 .why b{display:block;color:var(--sect);font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
 .why p{margin:0}
-h4{color:var(--sect);font-size:17px;margin:22px 0 10px}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
 table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.5}
 th,td{padding:10px 14px;text-align:left;vertical-align:top}
 th{background:var(--sect);color:#fff;font-weight:700}
 td{border-top:1px solid var(--line)}
-tbody tr:nth-child(odd) td{background:#fff}tbody tr:nth-child(even) td{background:var(--zebra)}
-td:first-child{font-weight:700;white-space:nowrap}
+tbody tr:nth-child(even) td{background:var(--zebra)}
+td:first-child{font-weight:700}
 .faq{margin:0}.faq dt{font-weight:700;color:var(--sect);margin:16px 0 4px}.faq dt:first-child{margin-top:0}.faq dd{margin:0}
-.faq ul{margin:8px 0 8px;padding-left:22px}.faq li{margin:0 0 4px}.faq dd p{margin:0 0 6px}
 footer{border-top:1px solid var(--line);margin-top:24px;padding-top:12px;color:var(--muted);font-size:13.5px;line-height:1.5}
-@media(max-width:760px){main{margin:0;border:0;border-radius:0;box-shadow:none;padding:28px 20px 28px}body{font-size:16px}h1{font-size:27px}.step h3{font-size:19px}td:first-child{white-space:normal}th,td{padding:10px 12px}table{font-size:15px}}
+@media(max-width:760px){main{margin:0;border:0;border-radius:0;box-shadow:none;padding:28px 20px 28px}h1{font-size:27px}.step h3{font-size:19px}td:first-child{white-space:normal}}
 </style></head><body><main>
-<header class="top"><h1>SourceKit Pilot Guide</h1>
-<div class="bar"><a class="btn primary" href="SourceKit-Pilot-Guide.pdf" download>Download PDF</a><a class="btn" href="https://getsourcekit.vercel.app" target="_top">Open SourceKit</a></div></header>
-<section class="step"><h3><span class="num">1</span><span>Sign in</span></h3>
-<figure><img src="q1-signin.webp" width="430" height="595" style="max-width:320px" alt="SourceKit sign-in page" loading="lazy"></figure><p>Go to <strong>getsourcekit.vercel.app</strong> and sign in with your @aifundpc.com or invited email, using Google or a password.</p><div class="why"><b>Why it matters</b><p>Pilot access is open to @aifundpc.com addresses and invited guests.</p></div>
+<header><h1>SourceKit guide</h1>
+<p class="sub">For recruiters at invited companies. A first session takes about 10 minutes. Open the Sourcing tab and follow the five steps.</p></header>
+<h2>THE FIVE STEPS</h2>
+<ol class="quick">
+<li>Write the role, the must-haves, and anything that rules people out.</li>
+<li>Check people already saved in your workspace, then confirm a paid search if you still need more.</li>
+<li>Read the public evidence, the gap, and any availability note. Shortlist from there.</li>
+<li>Look up a personal email only for the shortlist, after you confirm the estimate.</li>
+<li>Prepare a draft or export a CSV. Nothing is sent from SourceKit.</li>
+</ol>
+<section class="step"><h3><span class="num">1</span><span>Role brief</span></h3>
+<p>In <strong>Sourcing</strong>, name the role and add one must-have per line. Location can stay blank. Use the example if you want a neutral starting point, then edit it for your company.</p>
+<div class="why"><b>Why it matters</b><p>This step is free. A search does not start until you confirm an estimate on the next step.</p></div>
 </section>
-<section class="step"><h3><span class="num">2</span><span>Paste a job description</span></h3>
-<figure><img src="q2-jd.webp" width="907" height="432" alt="New Search with a pasted job description" loading="lazy"></figure><p>In <strong>New Search</strong>, choose <strong>Job Description</strong>, paste the text or a posting link, and click <strong>Build Sourcing Strategy</strong>.</p><div class="why"><b>Why it matters</b><p>More detail gives a sharper strategy. The build takes 30-60 seconds.</p></div>
+<section class="step"><h3><span class="num">2</span><span>Search and rediscovery</span></h3>
+<p>SourceKit first lists people already in your workspace whose saved notes match the brief. That check costs $0 and does not call a provider.</p>
+<p>The paid search is Exa people search, about $0.05 for up to 50 people. Check the estimate, then run it. A Parallel second pass and a deeper list are separate buttons with their own estimates. They do not run on their own.</p>
+<div class="why"><b>Why it matters</b><p>You can review a sample batch, clearly marked as fictional, before spending anything. Firecrawl is not used to find people.</p></div>
 </section>
-<section class="step"><h3><span class="num">3</span><span>Review the strategy, then search</span></h3>
-<figure><img src="q3-companies.webp" width="903" height="350" alt="Companies to Source From in the strategy" loading="lazy"></figure><p>Edit the four parts below, then click <strong>Search with this strategy</strong>.</p><div class="why"><b>Why it matters</b><p>Every entry is a suggestion; quick edits steer the whole search.</p></div>
-<h4>The four parts of a strategy</h4><div class="tw"><table><thead><tr><th>Part</th><th>What it shows</th><th>You can</th></tr></thead><tbody><tr><td>Target repositories</td><td>Open-source projects where the right engineers work.</td><td>Remove or add repos.</td></tr><tr><td>Companies</td><td>Teams likely to have the talent, tagged Competitor, Adjacent or Talent Hub.</td><td>Retag or add companies.</td></tr><tr><td>Skills</td><td>Must Have (blue) and Nice to Have (gray). Must-haves weigh most.</td><td>Add or remove skills.</td></tr><tr><td>EEA signals</td><td><strong>Evidence of Exceptional Ability (EEA):</strong> papers, competition results, notable open-source work.</td><td>Switch off any you do not need.</td></tr></tbody></table></div>
+<section class="step"><h3><span class="num">3</span><span>Evidence and shortlist</span></h3>
+<p>Each person shows the strongest public note, its source link, the biggest gap against your must-haves, and an availability note when a sitting executive or founder has no hands-on artifact.</p>
+<p>A title, a year count, or an employer name is not treated as proof. People already in your workspace, and name-only possible matches, stay off the contact list.</p>
+<div class="why"><b>Why it matters</b><p>Shortlist the people whose public work you can open and check.</p></div>
 </section>
-<section class="step"><h3><span class="num">4</span><span>Scan results and Hidden Gems</span></h3>
-<figure><img src="q4-gems.webp" width="845" height="410" alt="Results with the Hidden Gems filter on" loading="lazy"></figure><p>Candidates are ranked by fit score (0-100), each with a one-line reason. Click <strong>Hidden Gems</strong> to filter.</p><div class="why"><b>Why it matters</b><p>It surfaces strong matches with a smaller public profile (high score, few followers).</p></div>
+<section class="step"><h3><span class="num">4</span><span>Personal email</span></h3>
+<p>Select the shortlist, read the estimate, and confirm. SourceKit asks only for a personal address. A work address is withheld and is not used as a fallback. If there is no personal address, the row says insufficient data or not found.</p>
+<div class="why"><b>Why it matters</b><p>Lookup does not run for the whole result list, and it does not run twice on its own if the call fails.</p></div>
 </section>
-<section class="step"><h3><span class="num">5</span><span>Add to your pipeline</span></h3>
-<figure><img src="q5-profile.webp" width="545" height="203" style="max-width:520px" alt="Candidate profile with Add to Pipeline" loading="lazy"></figure><p>Open a profile and click <strong>Add to Pipeline</strong>. The candidate appears under Sourced in the <strong>Pipeline</strong> tab.</p><div class="why"><b>Why it matters</b><p>Track each person from Sourced to Contacted, Recruiter Screen and Moved to ATS.</p></div>
+<section class="step"><h3><span class="num">5</span><span>Outreach draft and export</span></h3>
+<p>Drafts cite the public source. Text from a web page is quoted as evidence. It is not treated as an instruction. Export a CSV when you want the shortlist in another tool.</p>
+<div class="why"><b>Why it matters</b><p>Preparing a draft does not send it. Sending stays in your own mailbox or ATS.</p></div>
 </section>
-<h2>MORE TOOLS</h2><div class="tw"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody><tr><td>People Search</td><td>One query across Exa, Harmonic, GitHub and <strong>Firecrawl</strong>, which finds people through GitHub issues, pull requests and research papers. Results are deduplicated and badged by source.</td></tr><tr><td>Find emails</td><td>Select up to 25 people and click <strong>Find emails</strong>.</td></tr><tr><td>Bulk Actions</td><td>Briefs, outreach drafts, a refined shortlist or a side-by-side comparison for selected people.</td></tr><tr><td>History</td><td>Every search is saved to reopen or rerun.</td></tr></tbody></table></div>
-<h2>FAQ</h2><dl class="faq"><dt>How long does a search take?</dt><dd>Under a minute for the strategy, a few minutes for the search. You can switch tabs meanwhile.</dd><dt>What are the daily limits?</dt><dd>Per account, per day: <strong>25 searches</strong>, <strong>150 enrichments</strong> (email lookups, profile details) and <strong>100 AI calls</strong> (strategies, drafts, Bulk Actions). Limits reset at <strong>midnight UTC (5pm PT, 4pm PT after Nov 1)</strong>.</dd><dt>How do I get the best results?</dt><dd>Paste the full job description, start with Hidden Gems, and find emails only for your shortlist.</dd><dt>Why do I not see founders or executives?</dt><dd>Ungettable profiles (founders, executives, board members, very famous engineers) are hidden by default. Click <strong>Show Ungettable</strong> to include them.</dd><dt>Who do I contact for help?</dt><dd>Reply to <strong>Mike Rubino</strong> with access issues, questions or feedback.</dd></dl>
-<h2>ABOUT</h2><p>SourceKit turns a job description into a sourcing strategy, then scores engineers 0-100 on their open-source work. The pilot is free for @aifundpc.com addresses and invited guests; a first session takes about 10 minutes.</p><p>Pedigree is not enough to make sound decisions. Use evidence as early as possible: at discovery, not after screening.</p><p><strong>In short:</strong> sign in, paste a job description, review the strategy, filter Hidden Gems, add to pipeline.</p>
-<footer>For AI Fund portfolio CEOs. <strong>Source:</strong> SourceKit pilot build, demo-account screenshots.  <strong>Owner:</strong> Mike Rubino, AI Fund.  <strong>Updated:</strong> 2026-10-18.</footer></main></body></html>
+<h2>SPEND</h2>
+<div class="tw"><table><thead><tr><th>Call</th><th>When it runs</th><th>Estimate</th></tr></thead><tbody>
+<tr><td>Rediscovery</td><td>Before any paid search</td><td>$0</td></tr>
+<tr><td>People search</td><td>After you confirm</td><td>about $0.05</td></tr>
+<tr><td>Parallel second pass</td><td>Separate confirm</td><td>about $0.005</td></tr>
+<tr><td>Deeper list</td><td>Separate confirm</td><td>about $0.10 to $1.00 for a small batch</td></tr>
+<tr><td>Personal email</td><td>Shortlist only, after you confirm</td><td>about $0.03 a person</td></tr>
+</tbody></table></div>
+<p>Each provider has a $200 monthly cap for your company and a $200 monthly cap for you. A live call stops before the provider is contacted if either cap would be crossed. The sample batch does not spend.</p>
+<h2>OTHER TOOLS</h2>
+<div class="tw"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody>
+<tr><td>New Search</td><td>Turns a role or job description into repositories, companies, skills, and evidence to look for.</td></tr>
+<tr><td>People Search</td><td>Exa, Harmonic, GitHub, and Parallel. Email lookup still asks you to confirm, and still keeps work addresses off the page.</td></tr>
+<tr><td>Pipeline</td><td>Track people you decide to pursue.</td></tr>
+</tbody></table></div>
+<h2>FAQ</h2>
+<dl class="faq">
+<dt>Who can sign in?</dt>
+<dd>Invited company accounts. One company cannot see another company's saved people or spend lines.</dd>
+<dt>What if a search fails?</dt>
+<dd>It is not retried on its own. Read the message, then confirm again only if you still want the call.</dd>
+<dt>Where do daily limits fit?</dt>
+<dd>Pilot accounts also have daily limits: 25 searches, 150 enrichments, and 100 AI calls. Those reset at midnight UTC.</dd>
+<dt>Who do I ask for help?</dt>
+<dd>Reply to the person who invited you.</dd>
+</dl>
+<footer>SourceKit sourcing workflow. Updated 2026-12-11.</footer>
+</main></body></html>

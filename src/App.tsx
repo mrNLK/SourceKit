@@ -21,6 +21,8 @@ const RecruiterLayout = lazy(() => import("./recruiter/RecruiterLayout"));
 
 const queryClient = new QueryClient();
 const BdSourcingApp = lazy(() => import("./components/bd-sourcing/BdSourcingTab"));
+const SourcingDemo = lazy(() => import("./components/sourcing/SourcingDemo"));
+const demoEnabled = import.meta.env.DEV || import.meta.env.VITE_SOURCING_DEMO === "true";
 
 const AppFallback = () => (
   <div className="min-h-screen bg-background flex items-center justify-center">
@@ -70,7 +72,7 @@ const App = () => {
         applyLightThemePreference();
       }
       setLoading(false);
-    });
+    }).catch(() => setLoading(false));
 
     return () => subscription.unsubscribe();
   }, []);
@@ -106,6 +108,9 @@ const App = () => {
           <Sonner />
           <BrowserRouter>
             <Routes>
+              {demoEnabled && (
+                <Route path="/demo" element={<Suspense fallback={<AppFallback />}><SourcingDemo /></Suspense>} />
+              )}
               {!PILOT_MODE && ["/sellkit", "/bd-sourcing"].map((path) => (
                 <Route
                   key={path}

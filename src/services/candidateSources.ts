@@ -132,6 +132,9 @@ export function sourceCandidates(input: {
   limit?: number
   person_name?: string
   harmonic_enrich?: boolean
+  require_spend_cap?: boolean
+  idempotency_key?: string
+  read_known_pages?: boolean
 }): Promise<SourceCandidatesResponse> {
   return invoke('source-candidates', input, { timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS })
 }
@@ -142,6 +145,8 @@ export function startDeepSearch(input: {
   location?: string
   engine?: 'findall' | 'webset'
   match_limit?: number
+  require_spend_cap?: boolean
+  idempotency_key?: string
 }): Promise<DeepSearchStart> {
   return invoke('map-company-talent', { action: 'start', ...input })
 }
@@ -156,8 +161,8 @@ export async function getEnabledSources(): Promise<Partial<Record<SourceKey, boo
   return res?.enabled ?? {}
 }
 
-export function enrichEmails(candidateIds: string[]): Promise<{ results: { id: string; status: string; email?: string | null }[]; found: number; est_credits: number }> {
-  return invoke('enrich-candidate-emails', { candidate_ids: candidateIds })
+export function enrichEmails(candidateIds: string[], opts: { idempotency_key?: string; require_spend_cap?: boolean } = {}): Promise<{ results: { id: string; status: string; email?: string | null }[]; found: number; est_credits: number }> {
+  return invoke('enrich-candidate-emails', { candidate_ids: candidateIds, ...opts })
 }
 
 /**

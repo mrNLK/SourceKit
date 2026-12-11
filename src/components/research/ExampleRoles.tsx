@@ -7,9 +7,9 @@ interface ExampleRolesProps {
 }
 
 const EXAMPLES = [
-  { title: "Staff ML Engineer", company: "Anthropic" },
-  { title: "Founding Engineer", company: "Series A AI startup" },
-  { title: "Staff Backend Engineer", company: "Stripe" },
+  { title: "Staff product engineer", company: "Example Company" },
+  { title: "Backend engineer", company: "a software company" },
+  { title: "ML engineer", company: "a research lab" },
 ];
 
 const ExampleRoles = ({ inputMode, onSelect }: ExampleRolesProps) => (
@@ -18,7 +18,7 @@ const ExampleRoles = ({ inputMode, onSelect }: ExampleRolesProps) => (
     <p className="font-display text-sm text-muted-foreground mb-1">
       {inputMode === "jd" ? "Paste a job description URL or text above" : "Enter a role and company above"}
     </p>
-    <p className="text-xs text-muted-foreground font-body mb-4">AI will build a complete sourcing strategy with target repos, companies to poach from, skills, and EEA signals</p>
+    <p className="text-xs text-muted-foreground font-body mb-4">Builds a sourcing strategy: repositories, companies, skills, and public evidence to look for.</p>
     {inputMode === "manual" && (
       <div className="space-y-2">
         <p className="text-[11px] font-display text-muted-foreground uppercase tracking-wider">Try an example</p>

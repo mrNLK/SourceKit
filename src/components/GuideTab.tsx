@@ -10,8 +10,8 @@ const GuideTab = () => {
     <div className="flex flex-col h-full rounded-xl overflow-hidden border border-border bg-card">
       <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-card">
         <div>
-          <h2 className="text-sm font-semibold text-foreground tracking-tight">SourceKit Pilot Guide</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Onboarding walkthrough for pilot users</p>
+          <h2 className="text-sm font-semibold text-foreground tracking-tight">SourceKit guide</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">Role, search, evidence, personal email, and outreach</p>
         </div>
         <div className="flex items-center gap-1">
           <Button asChild variant="ghost" size="sm" className="h-7 gap-1.5 text-xs text-secondary-foreground hover:text-primary">
@@ -33,7 +33,7 @@ const GuideTab = () => {
       </div>
       <iframe
         src={GUIDE_URL}
-        title="SourceKit Pilot Guide"
+        title="SourceKit guide"
         className="flex-1 w-full border-0 bg-background"
         style={{ minHeight: "calc(100vh - 140px)" }}
       />

@@ -5,13 +5,16 @@ import { requireAuth, authErrorResponse } from "../_shared/auth.ts";
 import { airscaleFindEmail } from "../_shared/providers/clients.ts";
 import { buildAirscaleEmailInput } from "../_shared/providers/requests.ts";
 import { AIRSCALE_MAX_BATCH, isAirscaleEnabled } from "../_shared/providers/flags.ts";
+import { checkPilotAccess } from "../_shared/pilot.ts";
+import { classifyEmail, personalEmailOrNull } from "../_shared/sourcing/email.ts";
+import { reserveSpend } from "../_shared/sourcing/guard.ts";
+import { quoteError, quotePersonalEmail } from "../_shared/sourcing/spend.ts";
 
 /**
- * Shortlist-only email enrichment via Airscale (POST https://api.airscale.io/v1/email).
- * Body: { candidate_ids: string[] } (sourced_candidates ids owned by the caller, max 25).
- * Skips candidates that already have an email or lack the minimum Airscale input.
- * Off unless AIRSCALE_API_KEY is set. Consumes one pilot "enrich" unit per call.
- * Cost: 2 Airscale credits per found email; not_found is free.
+ * Shortlist-only personal email enrichment via Airscale.
+ * Body: { candidate_ids: string[], idempotency_key?: string, require_spend_cap?: boolean }
+ * Work addresses are withheld and are not stored or returned. There is no work-email fallback.
+ * Off unless AIRSCALE_API_KEY is set. Consumes one pilot "enrich" unit only after the spend reserve succeeds.
  */
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: getCorsHeaders(req) });
@@ -22,7 +25,7 @@ serve(async (req) => {
   try {
     const getEnv = (n: string) => Deno.env.get(n);
     if (!isAirscaleEnabled(getEnv)) return reply({ error: "Email enrichment is not configured (AIRSCALE_API_KEY unset)" }, 422);
-    const { user } = await requireAuth(req, { usage: "enrich" });
+    const { user } = await requireAuth(req);
     const body = await req.json().catch(() => ({}));
     const ids: string[] = Array.isArray(body.candidate_ids) ? body.candidate_ids.filter((x: unknown) => typeof x === "string") : [];
     if (!ids.length) return reply({ error: "candidate_ids required" }, 400);
@@ -32,28 +35,57 @@ serve(async (req) => {
     const { data: rows, error } = await supabase.from("sourced_candidates").select("*").eq("user_id", user.id).in("id", ids);
     if (error) throw new Error(error.message);
 
+    const needsLookup = (rows || []).filter((row) => !personalEmailOrNull((row.emails || [])[0])).length;
+    if (needsLookup) {
+      const quoted = quotePersonalEmail(needsLookup);
+      if (quoteError(quoted)) return reply({ error: quoted.error }, 400);
+      const idempotencyKey = typeof body.idempotency_key === "string" && body.idempotency_key.trim()
+        ? body.idempotency_key.trim().slice(0, 80)
+        : crypto.randomUUID();
+      const reserved = await reserveSpend((args) => supabase.rpc("sourcing_reserve_spend", args), {
+        userId: user.id,
+        email: user.email,
+        parts: quoted.parts,
+        idempotencyKey,
+        requireCap: body.require_spend_cap === true,
+      });
+      if (!reserved.ok) return reply(reserved.body, reserved.status);
+      const pilot = await checkPilotAccess(user.id, "enrich");
+      if (!pilot.allowed) throw { status: pilot.status, body: pilot.body };
+    }
+
     const apiKey = getEnv("AIRSCALE_API_KEY")!;
     let found = 0;
-    // Look up all candidates concurrently (bounded) instead of one at a time.
     const lookup = async (r: any): Promise<{ id: string; status: string; email?: string | null }> => {
-      if ((r.emails || []).length) return { id: r.id, status: "already_has_email", email: r.emails[0] };
+      const existing = personalEmailOrNull((r.emails || [])[0]);
+      if (existing) return { id: r.id, status: "already_has_email", email: existing };
+      if ((r.emails || []).length && classifyEmail((r.emails || [])[0]) === "work") {
+        await supabase.from("sourced_candidates").update({
+          emails: [], email_status: "work_email_withheld", email_checked_at: new Date().toISOString(),
+        }).eq("id", r.id).eq("user_id", user.id);
+      }
       const input = buildAirscaleEmailInput({ fullName: r.full_name, linkedinUrl: r.linkedin_url, companyDomain: r.company_domain, currentCompany: r.current_company });
       if (!input) return { id: r.id, status: "insufficient_input" };
       try {
         const res = await airscaleFindEmail(apiKey, input);
         const now = new Date().toISOString();
-        if (res.status === "success" && res.email) {
+        const personal = personalEmailOrNull(res.email);
+        if (res.status === "success" && res.email && !personal) {
+          await supabase.from("sourced_candidates").update({ email_status: "work_email_withheld", email_checked_at: now }).eq("id", r.id).eq("user_id", user.id);
+          return { id: r.id, status: "work_email_withheld" };
+        }
+        if (personal) {
           found++;
           await Promise.all([
             supabase.from("sourced_candidates").update({
-              emails: [res.email.toLowerCase()], email_provider: "airscale", email_status: res.email_status ?? "valid", email_checked_at: now, updated_at: now,
+              emails: [personal], email_provider: "airscale", email_status: "personal", email_checked_at: now, updated_at: now,
             }).eq("id", r.id).eq("user_id", user.id),
-            supabase.from("candidate_source_hits").insert({ candidate_id: r.id, user_id: user.id, provider: "airscale", snippet: res.email_status ?? null }),
+            supabase.from("candidate_source_hits").insert({ candidate_id: r.id, user_id: user.id, provider: "airscale", snippet: "personal" }),
           ]);
-        } else {
-          await supabase.from("sourced_candidates").update({ email_status: res.status, email_checked_at: now }).eq("id", r.id).eq("user_id", user.id);
+          return { id: r.id, status: "success", email: personal };
         }
-        return { id: r.id, status: res.status, email: res.email };
+        await supabase.from("sourced_candidates").update({ email_status: res.status, email_checked_at: now }).eq("id", r.id).eq("user_id", user.id);
+        return { id: r.id, status: res.status };
       } catch (e) {
         console.error("airscale error:", e instanceof Error ? e.message : e);
         return { id: r.id, status: "error" };

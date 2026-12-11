@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Globe, Loader2, Mail, Search, Telescope, ExternalLink, Github, Linkedin } from 'lucide-react'
+import { classifyEmail, DEEP_SEARCH_NOTE, formatUsd, PERSONAL_EMAIL_USD } from '@/lib/sourcing'
 import { toast } from '@/hooks/use-toast'
 import { supabase } from '@/integrations/supabase/client'
 import {
@@ -11,7 +12,6 @@ const ALL_SOURCES: { key: SourceKey; label: string }[] = [
   { key: 'exa', label: 'Exa people' },
   { key: 'harmonic', label: 'Harmonic' },
   { key: 'github', label: 'GitHub' },
-  { key: 'firecrawl', label: 'Firecrawl (GitHub PRs + papers)' },
   { key: 'parallel', label: 'Parallel' },
 ]
 
@@ -49,7 +49,8 @@ export function CandidateRow({
           {c.linkedin_url && <a href={c.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary"><Linkedin className="w-3 h-3" />LinkedIn</a>}
           {c.github_login && <a href={`https://github.com/${c.github_login}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary"><Github className="w-3 h-3" />{c.github_login}</a>}
           {!c.linkedin_url && !c.github_login && c.profile_urls?.[0] && <a href={c.profile_urls[0]} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary"><ExternalLink className="w-3 h-3" />Profile</a>}
-          {c.emails?.[0] && <span className="inline-flex items-center gap-1 text-foreground"><Mail className="w-3 h-3" />{c.emails[0]}</span>}
+          {c.emails?.[0] && classifyEmail(c.emails[0]) === 'personal' && <span className="inline-flex items-center gap-1 text-foreground"><Mail className="w-3 h-3" />{c.emails[0]}</span>}
+          {c.email_status === 'work_email_withheld' && <span className="text-muted-foreground">Work address withheld</span>}
         </div>
       </div>
     </div>
@@ -62,9 +63,11 @@ export function summarizeEmailResults(results: { status: string; email?: string 
   const found = results.filter((r) => r.status !== 'already_has_email' && !!r.email).length
   const failed = results.filter((r) => r.status === 'error').length
   const insufficient = results.filter((r) => r.status === 'insufficient_input').length
-  const notFound = Math.max(0, checked - found - already - failed - insufficient)
+  const withheld = results.filter((r) => r.status === 'work_email_withheld').length
+  const notFound = Math.max(0, checked - found - already - failed - insufficient - withheld)
   const parts = [
     already ? `${already} already had one` : '',
+    withheld ? `${withheld} work address withheld` : '',
     notFound ? `${notFound} not found` : '',
     insufficient ? `${insufficient} missing name/company` : '',
     failed ? `${failed} failed` : '',
@@ -106,6 +109,8 @@ const PeopleSearchTab = () => {
   const [sourceStats, setSourceStats] = useState<Record<string, { count: number; error?: string }>>({})
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [enriching, setEnriching] = useState(false)
+  const [emailArmed, setEmailArmed] = useState(false)
+  const [deepArmed, setDeepArmed] = useState(false)
   const [gemsOnly, setGemsOnly] = useState(false)
   const [showUngettable, setShowUngettable] = useState(false)
 
@@ -177,7 +182,11 @@ const PeopleSearchTab = () => {
       const byId = new Map(res.results.map((r) => [r.id, r]))
       const apply = (list: SourcedCandidate[]) => list.map((c) => {
         const r = c.id ? byId.get(c.id) : undefined
-        return r?.email ? { ...c, emails: [r.email], providers: [...new Set([...c.providers, 'airscale'])] } : c
+        if (!r) return c
+        if (r.status === 'work_email_withheld' || (r.email && classifyEmail(r.email) !== 'personal')) {
+          return { ...c, emails: [], email_status: 'work_email_withheld' }
+        }
+        return r.email ? { ...c, emails: [r.email], email_status: 'personal', providers: [...new Set([...c.providers, 'airscale'])] } : c
       })
       setResults(apply)
       setDsResults(apply)
@@ -197,12 +206,16 @@ const PeopleSearchTab = () => {
   const visibleDs = useMemo(() => applyFlagFilters(dsResults), [applyFlagFilters, dsResults])
   const hiddenCount = useMemo(() => results.map(withTalentFlags).filter((c) => c.ungettable).length, [results])
 
-  const toggle = (id?: string) => id && setSelected((s) => {
-    const n = new Set(s)
-    if (n.has(id)) n.delete(id)
-    else if (n.size < 25) n.add(id)
-    return n
-  })
+  const toggle = (id?: string) => {
+    if (!id) return
+    setEmailArmed(false)
+    setSelected((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else if (n.size < 25) n.add(id)
+      return n
+    })
+  }
 
   const inputCls = 'w-full rounded-md border border-border bg-background px-3 py-2 text-sm'
 
@@ -247,10 +260,19 @@ const PeopleSearchTab = () => {
               <label className="inline-flex items-center gap-1 text-xs"><input type="checkbox" aria-label="hidden gems only" checked={gemsOnly} onChange={(e) => setGemsOnly(e.target.checked)} />Hidden gems only</label>
               <label className="inline-flex items-center gap-1 text-xs"><input type="checkbox" aria-label="show ungettable" checked={showUngettable} onChange={(e) => setShowUngettable(e.target.checked)} />Show ungettable ({hiddenCount})</label>
             </div>
-            <button onClick={runEnrich} disabled={!selected.size || enriching} title="Select up to 25 candidates, then look up their work emails" className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs disabled:opacity-50">
+            <button
+              onClick={() => { if (!emailArmed) { setEmailArmed(true); return } void runEnrich() }}
+              disabled={!selected.size || enriching}
+              title="Personal email only. Work addresses are withheld."
+              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs disabled:opacity-50"
+            >
               {enriching ? <Loader2 className="w-3 h-3 animate-spin" /> : <Mail className="w-3 h-3" />}
-              {enriching ? `Finding emails for ${selected.size}…` : selected.size ? `Find emails for ${selected.size} selected` : 'Select candidates to find emails'}
-              <span className="text-muted-foreground">(max 25)</span>
+              {enriching
+                ? `Finding emails for ${selected.size}…`
+                : emailArmed
+                  ? `Confirm personal email lookup (${formatUsd(selected.size * PERSONAL_EMAIL_USD)})`
+                  : selected.size ? `Find emails for ${selected.size} selected` : 'Select candidates to find emails'}
+              <span className="text-muted-foreground">(max 25, personal only)</span>
             </button>
           </div>
           {visible.map((c, i) => <CandidateRow key={c.id ?? i} c={c} selected={!!c.id && selected.has(c.id)} onToggle={() => toggle(c.id)} />)}
@@ -260,13 +282,17 @@ const PeopleSearchTab = () => {
       <div className="space-y-3 rounded-lg border border-border p-4">
         <div>
           <h2 className="font-medium flex items-center gap-2"><Telescope className="w-4 h-4" />Deep search</h2>
-          <p className="text-xs text-muted-foreground">Slower, verified list-building (Parallel FindAll or Exa Websets). Runs in the background; results appear as they're found. Higher cost.</p>
+          <p className="text-xs text-muted-foreground">{DEEP_SEARCH_NOTE}</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
           <input aria-label="deep search role" className={inputCls} placeholder="Role (required)" value={dsRole} onChange={(e) => setDsRole(e.target.value)} />
           <input className={inputCls} placeholder="Company" value={dsCompany} onChange={(e) => setDsCompany(e.target.value)} />
           <input className={inputCls} placeholder="Location" value={dsLocation} onChange={(e) => setDsLocation(e.target.value)} />
-          <button onClick={runDeepSearch} disabled={!dsRole.trim() || (!!dsStatus && dsStatus.endsWith('…'))} className="rounded-md bg-secondary text-secondary-foreground px-3 py-2 text-sm disabled:text-craft-muted disabled:cursor-not-allowed">Start deep search</button>
+          <button
+            onClick={() => { if (!deepArmed) { setDeepArmed(true); return } void runDeepSearch() }}
+            disabled={!dsRole.trim() || (!!dsStatus && dsStatus.endsWith('…'))}
+            className="rounded-md bg-secondary text-secondary-foreground px-3 py-2 text-sm disabled:text-craft-muted disabled:cursor-not-allowed"
+          >{deepArmed ? 'Confirm deep search' : 'Start deep search'}</button>
         </div>
         {dsStatus && <div className="text-xs text-muted-foreground" data-testid="deep-status">{dsStatus}</div>}
         {visibleDs.map((c, i) => <CandidateRow key={c.id ?? `ds-${i}`} c={c} selected={!!c.id && selected.has(c.id)} onToggle={() => toggle(c.id)} />)}
