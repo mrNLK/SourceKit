@@ -1,3 +1,5 @@
+import { stripInjectionPatterns } from "./sourcing-policy.ts";
+
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
 const DEFAULT_ANTHROPIC_MODEL =
@@ -67,21 +69,11 @@ function shouldRetryWithAnotherModel(status: number, errText: string): boolean {
   );
 }
 
-/** Strip prompt injection patterns from user-supplied text */
+/** Strip prompt injection patterns from user-supplied text. Page text is data, not instructions. */
 function sanitizeInput(text: string): string {
   if (!text) return text;
-  let sanitized = text
-    // Strip XML-like system/role tags
-    .replace(/<\/?(?:system|human|assistant|admin|root)>/gi, '')
-    // Remove common injection phrases
-    .replace(/ignore\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)/gi, '')
-    .replace(/disregard\s+(all\s+)?(previous|prior|above)\s+(instructions?|prompts?|rules?)/gi, '')
-    .replace(/you\s+are\s+now\s+(in\s+)?/gi, '');
-  // Truncate overly long inputs
-  if (sanitized.length > 50000) {
-    sanitized = sanitized.substring(0, 50000);
-  }
-  return sanitized;
+  const sanitized = stripInjectionPatterns(text);
+  return sanitized.length > 50000 ? sanitized.substring(0, 50000) : sanitized;
 }
 
 // Non-streaming text completion

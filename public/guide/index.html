@@ -11,12 +11,10 @@ p{margin:0 0 10px}
 .btn{display:inline-block;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--sect);font-size:14.5px;font-weight:700;text-decoration:none}
 .btn.primary{background:var(--title);color:#fff;border-color:var(--title)}
 h2{color:var(--sect);font-size:13px;letter-spacing:.1em;margin:28px 0 12px;padding-top:22px;border-top:1px solid var(--line)}
-ol.quick{margin:0;padding-left:24px}ol.quick li{margin:0 0 8px;padding-left:4px}
 .step{padding:24px 0;border-top:1px solid var(--line)}
 h2+.step{border-top:0;padding-top:4px}
 .top{padding-bottom:18px;border-bottom:1px solid var(--line)}.top h1{margin:0}.top .bar{margin:16px 0 0}
 .top+.step{border-top:0;padding-top:22px}
-.step figure{margin:0 0 12px}
 .step h3{display:flex;align-items:center;gap:12px;color:var(--sect);font-size:20px;line-height:1.3;margin:0 0 12px}
 .num{flex:none;width:36px;height:36px;border-radius:50%;background:var(--sect);color:#fff;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center}
 figure{margin:18px 0}
@@ -33,29 +31,59 @@ td{border-top:1px solid var(--line)}
 tbody tr:nth-child(odd) td{background:#fff}tbody tr:nth-child(even) td{background:var(--zebra)}
 td:first-child{font-weight:700;white-space:nowrap}
 .faq{margin:0}.faq dt{font-weight:700;color:var(--sect);margin:16px 0 4px}.faq dt:first-child{margin-top:0}.faq dd{margin:0}
-.faq ul{margin:8px 0 8px;padding-left:22px}.faq li{margin:0 0 4px}.faq dd p{margin:0 0 6px}
 footer{border-top:1px solid var(--line);margin-top:24px;padding-top:12px;color:var(--muted);font-size:13.5px;line-height:1.5}
 @media(max-width:760px){main{margin:0;border:0;border-radius:0;box-shadow:none;padding:28px 20px 28px}body{font-size:16px}h1{font-size:27px}.step h3{font-size:19px}td:first-child{white-space:normal}th,td{padding:10px 12px}table{font-size:15px}}
 </style></head><body><main>
 <header class="top"><h1>SourceKit Pilot Guide</h1>
+<p class="sub">Open Source, then move through Brief, Search, Qualify, Contact, and Outreach. A sample of that flow is at /demo. It uses fictional people and does not call a provider.</p>
 <div class="bar"><a class="btn primary" href="SourceKit-Pilot-Guide.pdf" download>Download PDF</a><a class="btn" href="https://getsourcekit.vercel.app" target="_top">Open SourceKit</a></div></header>
 <section class="step"><h3><span class="num">1</span><span>Sign in</span></h3>
-<figure><img src="q1-signin.webp" width="430" height="595" style="max-width:320px" alt="SourceKit sign-in page" loading="lazy"></figure><p>Go to <strong>getsourcekit.vercel.app</strong> and sign in with your @aifundpc.com or invited email, using Google or a password.</p><div class="why"><b>Why it matters</b><p>Pilot access is open to @aifundpc.com addresses and invited guests.</p></div>
+<figure><img src="q1-signin.webp" width="430" height="595" style="max-width:320px" alt="SourceKit sign-in page" loading="lazy"></figure>
+<p>Go to <strong>getsourcekit.vercel.app</strong> and sign in with Google or a password. The hosted pilot allows @aifundpc.com addresses and invited guests. Each signed-in user only sees their own saved people, searches, and spend.</p>
+<div class="why"><b>Why it matters</b><p>A portfolio company cannot see another company's workspace.</p></div>
 </section>
-<section class="step"><h3><span class="num">2</span><span>Paste a job description</span></h3>
-<figure><img src="q2-jd.webp" width="907" height="432" alt="New Search with a pasted job description" loading="lazy"></figure><p>In <strong>New Search</strong>, choose <strong>Job Description</strong>, paste the text or a posting link, and click <strong>Build Sourcing Strategy</strong>.</p><div class="why"><b>Why it matters</b><p>More detail gives a sharper strategy. The build takes 30-60 seconds.</p></div>
+<section class="step"><h3><span class="num">2</span><span>Write the role brief</span></h3>
+<p>Open <strong>Source</strong>. Enter the role, your company, and the must-haves in plain words. Location is optional and is sent only as search text. SourceKit does not run a paid location sweep.</p>
+<p>The example roles are generic. They do not fill in a company or an applicant tracking job id.</p>
+<div class="why"><b>Why it matters</b><p>The brief is what later evidence is compared with. A title alone is not a must-have.</p></div>
 </section>
-<section class="step"><h3><span class="num">3</span><span>Review the strategy, then search</span></h3>
-<figure><img src="q3-companies.webp" width="903" height="350" alt="Companies to Source From in the strategy" loading="lazy"></figure><p>Edit the four parts below, then click <strong>Search with this strategy</strong>.</p><div class="why"><b>Why it matters</b><p>Every entry is a suggestion; quick edits steer the whole search.</p></div>
-<h4>The four parts of a strategy</h4><div class="tw"><table><thead><tr><th>Part</th><th>What it shows</th><th>You can</th></tr></thead><tbody><tr><td>Target repositories</td><td>Open-source projects where the right engineers work.</td><td>Remove or add repos.</td></tr><tr><td>Companies</td><td>Teams likely to have the talent, tagged Competitor, Adjacent or Talent Hub.</td><td>Retag or add companies.</td></tr><tr><td>Skills</td><td>Must Have (blue) and Nice to Have (gray). Must-haves weigh most.</td><td>Add or remove skills.</td></tr><tr><td>EEA signals</td><td><strong>Evidence of Exceptional Ability (EEA):</strong> papers, competition results, notable open-source work.</td><td>Switch off any you do not need.</td></tr></tbody></table></div>
+<section class="step"><h3><span class="num">3</span><span>Search, after you see the cost</span></h3>
+<p>The first list is people already saved in your workspace. That read is free.</p>
+<p>The paid search shows an estimate first. <strong>Run search</strong> confirms that one search. Exa and Parallel count toward the monthly dollar cap. Firecrawl counts credits. GitHub and Harmonic are recorded as no charge. If the user or company cap would be crossed, the search does not run.</p>
+<div class="why"><b>Why it matters</b><p>Nothing paid starts because a page loaded. Deep search, on People Search, is a separate click with its own estimate.</p></div>
 </section>
-<section class="step"><h3><span class="num">4</span><span>Scan results and Hidden Gems</span></h3>
-<figure><img src="q4-gems.webp" width="845" height="410" alt="Results with the Hidden Gems filter on" loading="lazy"></figure><p>Candidates are ranked by fit score (0-100), each with a one-line reason. Click <strong>Hidden Gems</strong> to filter.</p><div class="why"><b>Why it matters</b><p>It surfaces strong matches with a smaller public profile (high score, few followers).</p></div>
+<section class="step"><h3><span class="num">4</span><span>Read the evidence and shortlist</span></h3>
+<p>Each person shows the strongest public evidence, the source link, the gap against the must-haves, and any availability note. Publications, patents, shipped systems, open-source work, competitions, fellowships, and a founder track record count. A title, years, or an employer name do not.</p>
+<p>New people, possible name matches, and people already in the workspace are separate. Shortlist only new people.</p>
+<div class="why"><b>Why it matters</b><p>You can see why someone is on the list, and you can open the source.</p></div>
 </section>
-<section class="step"><h3><span class="num">5</span><span>Add to your pipeline</span></h3>
-<figure><img src="q5-profile.webp" width="545" height="203" style="max-width:520px" alt="Candidate profile with Add to Pipeline" loading="lazy"></figure><p>Open a profile and click <strong>Add to Pipeline</strong>. The candidate appears under Sourced in the <strong>Pipeline</strong> tab.</p><div class="why"><b>Why it matters</b><p>Track each person from Sourced to Contacted, Recruiter Screen and Moved to ATS.</p></div>
+<section class="step"><h3><span class="num">5</span><span>Look up personal email</span></h3>
+<p>Email lookup runs only for the shortlist, and only after <strong>Look up personal email</strong>. A found address costs 2 credits. A miss is free. A work address is discarded and is not shown. The lookup stops at the monthly credit cap.</p>
+<div class="why"><b>Why it matters</b><p>Contact lookup is a second decision, not a side effect of search.</p></div>
 </section>
-<h2>MORE TOOLS</h2><div class="tw"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody><tr><td>People Search</td><td>One query across Exa, Harmonic, GitHub and <strong>Firecrawl</strong>, which finds people through GitHub issues, pull requests and research papers. Results are deduplicated and badged by source.</td></tr><tr><td>Find emails</td><td>Select up to 25 people and click <strong>Find emails</strong>.</td></tr><tr><td>Bulk Actions</td><td>Briefs, outreach drafts, a refined shortlist or a side-by-side comparison for selected people.</td></tr><tr><td>History</td><td>Every search is saved to reopen or rerun.</td></tr></tbody></table></div>
-<h2>FAQ</h2><dl class="faq"><dt>How long does a search take?</dt><dd>Under a minute for the strategy, a few minutes for the search. You can switch tabs meanwhile.</dd><dt>What are the daily limits?</dt><dd>Per account, per day: <strong>25 searches</strong>, <strong>150 enrichments</strong> (email lookups, profile details) and <strong>100 AI calls</strong> (strategies, drafts, Bulk Actions). Limits reset at <strong>midnight UTC (5pm PT, 4pm PT after Nov 1)</strong>.</dd><dt>How do I get the best results?</dt><dd>Paste the full job description, start with Hidden Gems, and find emails only for your shortlist.</dd><dt>Why do I not see founders or executives?</dt><dd>Ungettable profiles (founders, executives, board members, very famous engineers) are hidden by default. Click <strong>Show Ungettable</strong> to include them.</dd><dt>Who do I contact for help?</dt><dd>Reply to <strong>Mike Rubino</strong> with access issues, questions or feedback.</dd></dl>
-<h2>ABOUT</h2><p>SourceKit turns a job description into a sourcing strategy, then scores engineers 0-100 on their open-source work. The pilot is free for @aifundpc.com addresses and invited guests; a first session takes about 10 minutes.</p><p>Pedigree is not enough to make sound decisions. Use evidence as early as possible: at discovery, not after screening.</p><p><strong>In short:</strong> sign in, paste a job description, review the strategy, filter Hidden Gems, add to pipeline.</p>
-<footer>For AI Fund portfolio CEOs. <strong>Source:</strong> SourceKit pilot build, demo-account screenshots.  <strong>Owner:</strong> Mike Rubino, AI Fund.  <strong>Updated:</strong> 2026-10-18.</footer></main></body></html>
+<section class="step"><h3><span class="num">6</span><span>Prepare outreach or export</span></h3>
+<p>The draft quotes the public source. Copy it or export a CSV. SourceKit does not send the note.</p>
+<p>Profile and page text is treated as data. Instructions hidden in that text are not followed.</p>
+<div class="why"><b>Why it matters</b><p>You leave with a shortlist you can check, not a message that has already gone out.</p></div>
+</section>
+<h2>ALSO IN THE APP</h2><div class="tw"><table><thead><tr><th>Tool</th><th>What it does</th></tr></thead><tbody>
+<tr><td>New Search</td><td>Builds a repository and company strategy from a job description, then you can run the GitHub search.</td></tr>
+<tr><td>People Search</td><td>The same providers, with source checkboxes. Find personal emails is limited to 25 selected people.</td></tr>
+<tr><td>Pipeline</td><td>Track someone from sourced through contacted, recruiter screen, and moved to your ATS.</td></tr>
+<tr><td>Guide</td><td>This page, inside the app.</td></tr>
+</tbody></table></div>
+<h2>FAQ</h2><dl class="faq">
+<dt>What does a search cost?</dt>
+<dd>The screen states the estimate before you confirm. Exa people search is a few cents. Parallel entity search is about half a cent. Email lookup is 2 credits per found address. The exact cap math is in Settings only as totals: your month, and the shared company total. You do not see a colleague's searches.</dd>
+<dt>What are the caps?</dt>
+<dd>Defaults are $200 of search per user and $200 per company email domain each month, 400 email credits, and 200 Firecrawl credits. Daily pilot limits still apply when the pilot flag is on: 25 searches, 150 enrichments, and 100 AI calls, resetting at midnight UTC. A hard stop blocks the paid call. It does not run part of a batch to sneak past the cap.</dd>
+<dt>Why is someone marked thin evidence?</dt>
+<dd>The public text did not include a sourced must-have. A senior title at a known company is not enough.</dd>
+<dt>Who do I contact?</dt>
+<dd>Reply to <strong>Mike Rubino</strong> with access issues, questions, or feedback.</dd>
+</dl>
+<h2>ABOUT</h2>
+<p>SourceKit helps a recruiter at a portfolio company find people from public work, check that work against a role, and prepare outreach. The sample at /demo is the same screen with fictional people.</p>
+<p><strong>In short:</strong> sign in, write the brief, confirm the search, shortlist from the evidence, confirm personal email, export.</p>
+<footer>For portfolio company recruiters. <strong>Owner:</strong> Mike Rubino. <strong>Updated:</strong> 2026-12-11. The PDF is a print of this page.</footer>
+</main></body></html>

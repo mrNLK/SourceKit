@@ -7,6 +7,8 @@ import {
 } from "../_shared/providers/clients.ts";
 import { clamp, isParallelPeopleEnabled } from "../_shared/providers/flags.ts";
 import { COST } from "../_shared/providers/persist.ts";
+import { companyKeyFromEmail, estimateDeepSearchUsd, evaluateSpend } from "../_shared/sourcing-policy.ts";
+import { readSpendStatus, recordSpend } from "../_shared/spend-ledger.ts";
 import { persistCandidates } from "../_shared/providers/store.ts";
 import type { FindAllGenerator } from "../_shared/providers/requests.ts";
 
@@ -53,22 +55,40 @@ serve(async (req) => {
       const input = { role, company, location };
       let external: { id: string; status: string };
       let est = 0;
+      const generator: FindAllGenerator = ["preview", "base", "core", "pro"].includes(body.generator) ? body.generator : "base";
       if (engine === "findall") {
         if (!parallelOk) return reply({ error: "Parallel people sources are disabled (PARALLEL_PEOPLE_SOURCES_ENABLED)" }, 422);
-        const generator: FindAllGenerator = ["preview", "base", "core", "pro"].includes(body.generator) ? body.generator : "base";
-        external = await findAllCreatePeopleRun(getEnv("PARALLEL_API_KEY")!, input, { generator, matchLimit });
         est = COST.findAllRun(generator, matchLimit);
       } else if (engine === "webset") {
         if (!exaKey) return reply({ error: "EXA_API_KEY not configured" }, 500);
-        external = await websetCreatePeople(exaKey, input, matchLimit, clamp(body.max_people_per_company, 1, 50, 10));
+        const rawCap = (getEnv("SOURCEKIT_WEBSET_START_USD") || "").trim();
+        const configured = rawCap ? Number(rawCap) : undefined;
+        est = estimateDeepSearchUsd("webset", { websetUsd: configured !== undefined && Number.isFinite(configured) ? configured : undefined });
       } else {
         return reply({ error: "engine must be findall or webset" }, 400);
+      }
+      const quote = { searchUsd: est, emailCredits: 0, firecrawlCredits: 0 };
+      if (body.confirmed !== true) {
+        return reply({ error: "needs_confirmation", message: `Confirm before spending: about $${est.toFixed(2)} in search.`, estimate: quote }, 409);
+      }
+      const spend = await readSpendStatus(supabase, user.id, user.email, getEnv);
+      const decision = evaluateSpend({ status: spend, quote, confirmed: true });
+      if (!decision.allowed) return reply({ error: decision.code, message: decision.message, spend }, decision.code === "ledger_unavailable" ? 503 : 402);
+      if (engine === "findall") {
+        external = await findAllCreatePeopleRun(getEnv("PARALLEL_API_KEY")!, input, { generator, matchLimit });
+      } else {
+        external = await websetCreatePeople(exaKey!, input, matchLimit, clamp(body.max_people_per_company, 1, 50, 10));
       }
       const provider = engine === "findall" ? "parallel_findall" : "exa_webset";
       const { data: run, error } = await supabase.from("sourcing_runs").insert({
         user_id: user.id, provider, external_run_id: external.id, status: external.status, input, match_limit: matchLimit, est_cost_usd: est || null,
       }).select().single();
       if (error) throw new Error(`record run: ${error.message}`);
+      if (est > 0) {
+        await recordSpend(supabase, {
+          user_id: user.id, company_key: companyKeyFromEmail(user.email), kind: "search", provider, amount_usd: est, units: 0, note: "deep search",
+        });
+      }
       return reply({ run_id: run.id, engine, external_run_id: external.id, status: external.status, est_cost_usd: est || null });
     }
 

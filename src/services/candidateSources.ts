@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client'
 import { classifyPerson } from '../../supabase/functions/_shared/talent-flags.ts'
+import type { SpendStatus } from '../../supabase/functions/_shared/sourcing-policy.ts'
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
@@ -133,7 +134,7 @@ export function sourceCandidates(input: {
   person_name?: string
   harmonic_enrich?: boolean
 }): Promise<SourceCandidatesResponse> {
-  return invoke('source-candidates', input, { timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS })
+  return invoke('source-candidates', { ...input, confirmed: true }, { timeoutMs: PEOPLE_SEARCH_TIMEOUT_MS })
 }
 
 export function startDeepSearch(input: {
@@ -143,7 +144,7 @@ export function startDeepSearch(input: {
   engine?: 'findall' | 'webset'
   match_limit?: number
 }): Promise<DeepSearchStart> {
-  return invoke('map-company-talent', { action: 'start', ...input })
+  return invoke('map-company-talent', { action: 'start', confirmed: true, ...input })
 }
 
 export function getDeepSearchStatus(runId: string): Promise<DeepSearchStatus> {
@@ -157,7 +158,31 @@ export async function getEnabledSources(): Promise<Partial<Record<SourceKey, boo
 }
 
 export function enrichEmails(candidateIds: string[]): Promise<{ results: { id: string; status: string; email?: string | null }[]; found: number; est_credits: number }> {
-  return invoke('enrich-candidate-emails', { candidate_ids: candidateIds })
+  return invoke('enrich-candidate-emails', { candidate_ids: candidateIds, confirmed: true })
+}
+
+export async function getSpendStatus(): Promise<SpendStatus | null> {
+  const res = await invoke<{ spend?: SpendStatus }>('source-candidates', { probe: true })
+  return res?.spend ?? null
+}
+
+/** Saved people for this signed-in user only. RLS rejects other workspaces. */
+export async function listSavedCandidates(): Promise<SourcedCandidate[]> {
+  const db = supabase as unknown as {
+    from: (table: string) => {
+      select: (columns: string) => {
+        order: (column: string, options: { ascending: boolean }) => {
+          limit: (count: number) => Promise<{ data: SourcedCandidate[] | null; error: { message: string } | null }>
+        }
+      }
+    }
+  }
+  const { data, error } = await db.from('sourced_candidates')
+    .select('id, full_name, headline, current_title, current_company, company_domain, location, linkedin_url, github_login, emails, email_status, profile_urls, summary, avatar_url, providers, sourcing_score')
+    .order('updated_at', { ascending: false })
+    .limit(200)
+  if (error) throw new Error(error.message)
+  return data || []
 }
 
 /**

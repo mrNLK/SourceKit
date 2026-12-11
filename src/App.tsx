@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Index from "./pages/Index";
+import Demo from "./pages/Demo";
 import DeveloperProfile from "./pages/DeveloperProfile";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
@@ -70,7 +71,7 @@ const App = () => {
         applyLightThemePreference();
       }
       setLoading(false);
-    });
+    }).catch(() => setLoading(false));
 
     return () => subscription.unsubscribe();
   }, []);
@@ -106,6 +107,7 @@ const App = () => {
           <Sonner />
           <BrowserRouter>
             <Routes>
+              <Route path="/demo" element={<Demo />} />
               {!PILOT_MODE && ["/sellkit", "/bd-sourcing"].map((path) => (
                 <Route
                   key={path}

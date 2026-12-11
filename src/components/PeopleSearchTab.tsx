@@ -6,6 +6,7 @@ import {
   enrichEmails, getEnabledSources, pollDeepSearch, providerBadges, sourceCandidates, splitList, startDeepSearch, withTalentFlags,
   type SourceKey, type SourcedCandidate,
 } from '@/services/candidateSources'
+import { classifyContactEmail, estimateDeepSearchUsd, estimatePeopleSearch } from '@/lib/sourcing-policy'
 
 const ALL_SOURCES: { key: SourceKey; label: string }[] = [
   { key: 'exa', label: 'Exa people' },
@@ -49,7 +50,8 @@ export function CandidateRow({
           {c.linkedin_url && <a href={c.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary"><Linkedin className="w-3 h-3" />LinkedIn</a>}
           {c.github_login && <a href={`https://github.com/${c.github_login}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary"><Github className="w-3 h-3" />{c.github_login}</a>}
           {!c.linkedin_url && !c.github_login && c.profile_urls?.[0] && <a href={c.profile_urls[0]} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary"><ExternalLink className="w-3 h-3" />Profile</a>}
-          {c.emails?.[0] && <span className="inline-flex items-center gap-1 text-foreground"><Mail className="w-3 h-3" />{c.emails[0]}</span>}
+          {c.emails?.[0] && classifyContactEmail(c.emails[0], { companyDomain: c.company_domain, companyName: c.current_company }).disposition === 'personal' && <span className="inline-flex items-center gap-1 text-foreground"><Mail className="w-3 h-3" />{c.emails[0]}</span>}
+          {c.email_status === 'work_email_withheld' && <span className="text-muted-foreground">Work address withheld</span>}
         </div>
       </div>
     </div>
@@ -177,7 +179,11 @@ const PeopleSearchTab = () => {
       const byId = new Map(res.results.map((r) => [r.id, r]))
       const apply = (list: SourcedCandidate[]) => list.map((c) => {
         const r = c.id ? byId.get(c.id) : undefined
-        return r?.email ? { ...c, emails: [r.email], providers: [...new Set([...c.providers, 'airscale'])] } : c
+        if (!r) return c
+        const verdict = r.email ? classifyContactEmail(r.email, { companyDomain: c.company_domain, companyName: c.current_company }) : null
+        if (verdict?.disposition === 'personal') return { ...c, emails: [verdict.email], email_status: 'personal', providers: [...new Set([...c.providers, 'airscale'])] }
+        if (r.status === 'work_email_withheld' || verdict?.disposition === 'withheld') return { ...c, emails: [], email_status: verdict?.status || r.status }
+        return c
       })
       setResults(apply)
       setDsResults(apply)
@@ -210,7 +216,7 @@ const PeopleSearchTab = () => {
     <div className="max-w-5xl mx-auto p-6 space-y-6">
       <div>
         <h1 className="text-xl font-semibold flex items-center gap-2"><Globe className="w-5 h-5" />People Search</h1>
-        <p className="text-sm text-muted-foreground">Search across Exa people profiles, Harmonic, GitHub and (when enabled) Parallel. Results are deduplicated and saved.</p>
+        <p className="text-sm text-muted-foreground">Search across Exa people profiles, Harmonic, GitHub and, when you turn them on, Firecrawl or Parallel. Results are deduplicated and saved. Email lookup is personal addresses only, and only for people you select.</p>
       </div>
 
       <div className="space-y-3 rounded-lg border border-border p-4">
@@ -237,6 +243,7 @@ const PeopleSearchTab = () => {
             )
           })}
         </div>
+        <p className="text-xs text-muted-foreground">This search is {estimatePeopleSearch([...sources].filter((key) => enabledSources[key] !== false), 50).label}. The Search button confirms it. No location sweep runs from here.</p>
       </div>
 
       {results.length > 0 && (
@@ -247,10 +254,10 @@ const PeopleSearchTab = () => {
               <label className="inline-flex items-center gap-1 text-xs"><input type="checkbox" aria-label="hidden gems only" checked={gemsOnly} onChange={(e) => setGemsOnly(e.target.checked)} />Hidden gems only</label>
               <label className="inline-flex items-center gap-1 text-xs"><input type="checkbox" aria-label="show ungettable" checked={showUngettable} onChange={(e) => setShowUngettable(e.target.checked)} />Show ungettable ({hiddenCount})</label>
             </div>
-            <button onClick={runEnrich} disabled={!selected.size || enriching} title="Select up to 25 candidates, then look up their work emails" className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs disabled:opacity-50">
+            <button onClick={runEnrich} disabled={!selected.size || enriching} title="Select up to 25 people. A found personal email costs 2 credits. Work addresses are discarded." className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs disabled:opacity-50">
               {enriching ? <Loader2 className="w-3 h-3 animate-spin" /> : <Mail className="w-3 h-3" />}
-              {enriching ? `Finding emails for ${selected.size}…` : selected.size ? `Find emails for ${selected.size} selected` : 'Select candidates to find emails'}
-              <span className="text-muted-foreground">(max 25)</span>
+              {enriching ? `Finding personal emails for ${selected.size}…` : selected.size ? `Find personal emails for ${selected.size} selected` : 'Select candidates to find emails'}
+              <span className="text-muted-foreground">(max 25, 2 credits each if found)</span>
             </button>
           </div>
           {visible.map((c, i) => <CandidateRow key={c.id ?? i} c={c} selected={!!c.id && selected.has(c.id)} onToggle={() => toggle(c.id)} />)}
@@ -260,7 +267,7 @@ const PeopleSearchTab = () => {
       <div className="space-y-3 rounded-lg border border-border p-4">
         <div>
           <h2 className="font-medium flex items-center gap-2"><Telescope className="w-4 h-4" />Deep search</h2>
-          <p className="text-xs text-muted-foreground">Slower, verified list-building (Parallel FindAll or Exa Websets). Runs in the background; results appear as they're found. Higher cost.</p>
+          <p className="text-xs text-muted-foreground">Slower verified list-building (Parallel FindAll or Exa Websets). It starts only when you click. FindAll for 25 people is about ${estimateDeepSearchUsd('findall', { matchLimit: 25 }).toFixed(2)}. A Websets start counts as ${estimateDeepSearchUsd('webset').toFixed(2)} toward the monthly cap until a provider rate is configured. Both stop at the cap.</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
           <input aria-label="deep search role" className={inputCls} placeholder="Role (required)" value={dsRole} onChange={(e) => setDsRole(e.target.value)} />

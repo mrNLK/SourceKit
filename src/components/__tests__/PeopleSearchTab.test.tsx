@@ -77,15 +77,29 @@ describe("PeopleSearchTab", () => {
 
   it("finds emails for selected shortlist", async () => {
     svc.sourceCandidates.mockResolvedValue({ candidates: [cand()], sources: {}, enabled: {}, raw_count: 1, est_cost_usd: 0 });
-    svc.enrichEmails.mockResolvedValue({ results: [{ id: "c1", status: "success", email: "jane@acme.com" }], found: 1, est_credits: 2 });
+    svc.enrichEmails.mockResolvedValue({ results: [{ id: "c1", status: "success", email: "jane@gmail.com" }], found: 1, est_credits: 2 });
     render(<PeopleSearchTab />);
     fireEvent.change(screen.getByLabelText("people query"), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
     await waitFor(() => screen.getByText("Jane Doe"));
     fireEvent.click(screen.getByLabelText("select Jane Doe"));
-    fireEvent.click(screen.getByRole("button", { name: /find emails/i }));
-    await waitFor(() => expect(screen.getByText("jane@acme.com")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /find personal emails/i }));
+    await waitFor(() => expect(screen.getByText("jane@gmail.com")).toBeInTheDocument());
     expect(svc.enrichEmails).toHaveBeenCalledWith(["c1"]);
     expect(screen.getAllByTestId("source-badge").map((b) => b.textContent)).toContain("Airscale");
+    expect(screen.queryByText("jane@acme.com")).toBeNull();
+  });
+
+  it("does not show a work email returned by lookup", async () => {
+    svc.sourceCandidates.mockResolvedValue({ candidates: [cand()], sources: {}, enabled: {}, raw_count: 1, est_cost_usd: 0 });
+    svc.enrichEmails.mockResolvedValue({ results: [{ id: "c1", status: "work_email_withheld", email: "jane@acme.com" }], found: 0, est_credits: 2 });
+    render(<PeopleSearchTab />);
+    fireEvent.change(screen.getByLabelText("people query"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
+    await waitFor(() => screen.getByText("Jane Doe"));
+    fireEvent.click(screen.getByLabelText("select Jane Doe"));
+    fireEvent.click(screen.getByRole("button", { name: /find personal emails/i }));
+    await waitFor(() => expect(screen.getByText("Work address withheld")).toBeInTheDocument());
+    expect(screen.queryByText("jane@acme.com")).toBeNull();
   });
 });
