@@ -18,6 +18,7 @@ const ResearchTab = lazy(() => import("@/components/ResearchTab"));
 const GuideTab = lazy(() => import("@/components/GuideTab"));
 const loadPeopleSearchTab = () => import("@/components/PeopleSearchTab");
 const PeopleSearchTab = lazy(loadPeopleSearchTab);
+const SourcingWorkflow = lazy(() => import("@/components/sourcing/SourcingWorkflow"));
 // Warm the People Search chunk once the app is idle so switching tabs doesn't flash a blank area.
 if (typeof window !== "undefined") {
   const warm = () => { void loadPeopleSearchTab(); };
@@ -63,13 +64,13 @@ const Index = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     try {
       const saved = localStorage.getItem("sourcekit-active-tab");
-      if (saved && ["search", "people", "research", "history", "pipeline", "watchlist", "bulk", "websets", "settings", "guide"].includes(saved)) {
+      if (saved && ["sourcing", "search", "people", "research", "history", "pipeline", "watchlist", "bulk", "websets", "settings", "guide"].includes(saved)) {
         return saved as ActiveTab;
       }
     } catch {
-      return "research";
+      return "sourcing";
     }
-    return "research";
+    return "sourcing";
   });
   const [rerunQuery, setRerunQuery] = useState<string | undefined>();
   const [rerunExpanded, setRerunExpanded] = useState<string | undefined>();
@@ -159,6 +160,23 @@ const Index = () => {
         {activeTab === "guide" && <GuideTab />}
       </Suspense>
       <Suspense fallback={<PeopleSearchSkeleton />}>
+        {activeTab === "sourcing" && (
+          <SourcingWorkflow
+            loadKnown
+            onSearch={async (input) => {
+              const { runConfirmedSearch } = await import("@/services/sourcingRun");
+              return runConfirmedSearch(input);
+            }}
+            onLookupEmails={async (input) => {
+              const { runConfirmedEmailLookup } = await import("@/services/sourcingRun");
+              return runConfirmedEmailLookup(input.ids, input.idempotencyKey);
+            }}
+            onDeepSearch={async (input) => {
+              const { runConfirmedDeepSearch } = await import("@/services/sourcingRun");
+              await runConfirmedDeepSearch(input);
+            }}
+          />
+        )}
         {activeTab === "people" && <PeopleSearchTab />}
       </Suspense>
     </DashboardLayout>

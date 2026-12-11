@@ -57,6 +57,7 @@ describe("PeopleSearchTab", () => {
     render(<PeopleSearchTab />);
     fireEvent.change(screen.getByLabelText("deep search role"), { target: { value: "SRE" } });
     fireEvent.click(screen.getByRole("button", { name: /start deep search/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirm deep search/i }));
     await waitFor(() => expect(screen.getByText("Ic Ian")).toBeInTheDocument());
     expect(screen.queryByText("Founder Fay")).toBeNull();
   });
@@ -70,6 +71,7 @@ describe("PeopleSearchTab", () => {
     render(<PeopleSearchTab />);
     fireEvent.change(screen.getByLabelText("deep search role"), { target: { value: "SRE" } });
     fireEvent.click(screen.getByRole("button", { name: /start deep search/i }));
+    fireEvent.click(screen.getByRole("button", { name: /confirm deep search/i }));
     await waitFor(() => expect(screen.getByText("Bob Roe")).toBeInTheDocument());
     expect(screen.getByTestId("deep-status").textContent).toContain("Websets: idle");
     expect(svc.startDeepSearch).toHaveBeenCalledWith({ role: "SRE", company: undefined, location: undefined });
@@ -77,14 +79,16 @@ describe("PeopleSearchTab", () => {
 
   it("finds emails for selected shortlist", async () => {
     svc.sourceCandidates.mockResolvedValue({ candidates: [cand()], sources: {}, enabled: {}, raw_count: 1, est_cost_usd: 0 });
-    svc.enrichEmails.mockResolvedValue({ results: [{ id: "c1", status: "success", email: "jane@acme.com" }], found: 1, est_credits: 2 });
+    svc.enrichEmails.mockResolvedValue({ results: [{ id: "c1", status: "success", email: "jane@gmail.com" }], found: 1, est_credits: 2 });
     render(<PeopleSearchTab />);
     fireEvent.change(screen.getByLabelText("people query"), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: /^search$/i }));
     await waitFor(() => screen.getByText("Jane Doe"));
     fireEvent.click(screen.getByLabelText("select Jane Doe"));
     fireEvent.click(screen.getByRole("button", { name: /find emails/i }));
-    await waitFor(() => expect(screen.getByText("jane@acme.com")).toBeInTheDocument());
+    expect(svc.enrichEmails).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /confirm personal email lookup/i }));
+    await waitFor(() => expect(screen.getByText("jane@gmail.com")).toBeInTheDocument());
     expect(svc.enrichEmails).toHaveBeenCalledWith(["c1"]);
     expect(screen.getAllByTestId("source-badge").map((b) => b.textContent)).toContain("Airscale");
   });

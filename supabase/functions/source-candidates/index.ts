@@ -6,6 +6,10 @@ import { githubFetch } from "../_shared/github.ts";
 import { classifyPerson } from "../_shared/talent-flags.ts";
 import { chooseSummary } from "../_shared/providers/bio.ts";
 import { requireAuth, authErrorResponse } from "../_shared/auth.ts";
+import { checkPilotAccess } from "../_shared/pilot.ts";
+import { reserveSpend } from "../_shared/sourcing/guard.ts";
+import { quotePeopleSearch } from "../_shared/sourcing/spend.ts";
+import { sanitizeUntrusted } from "../_shared/sourcing/injection.ts";
 import {
   exaPeopleSearch, githubContributorSearch, githubHandleByNameCompany, harmonicCompanyFirstPeople, harmonicPeopleByName, harmonicPersonByLinkedin,
   parallelEntitySearchPeople, type HarmonicConfig,
@@ -17,7 +21,7 @@ import { clamp, exaMaxResults, harmonicBaseUrl, isHarmonicEnabled, isParallelPeo
 import { COST } from "../_shared/providers/persist.ts";
 import { persistCandidates } from "../_shared/providers/store.ts";
 import type { UnifiedCandidate } from "../_shared/providers/candidate.ts";
-import { evidenceBoost, firecrawlDiscover, firecrawlScrapeEvidence, isFirecrawlEnabled, isPersonalSiteUrl, FIRECRAWL_LIMITS } from "../_shared/providers/firecrawl.ts";
+import { evidenceBoost, firecrawlScrapeEvidence, isFirecrawlEnabled, isPersonalSiteUrl, FIRECRAWL_LIMITS } from "../_shared/providers/firecrawl.ts";
 
 /**
  * source-candidates: one query -> fan out to all enabled people sources -> normalize -> dedup -> persist.
@@ -87,7 +91,7 @@ serve(async (req) => {
         firecrawl: isFirecrawlEnabled(ge),
       } }), { headers });
     }
-    const { user } = await requireAuth(req, { usage: "search" });
+    const { user } = await requireAuth(req);
     const body = await req.json().catch(() => ({}));
     const query = typeof body.query === "string" ? body.query.trim().slice(0, 500) : "";
     const filters = sanitizeFilters(body.filters);
@@ -139,22 +143,30 @@ serve(async (req) => {
       } });
     }
 
-    if (requested.has("firecrawl") && enabled.firecrawl) {
-      tasks.push({ source: "firecrawl", run: async () => {
-        const fq = [query, ...(filters.skills || []).slice(0, 4)].filter(Boolean).join(" ");
-        const r = await firecrawlDiscover(getEnv("FIRECRAWL_API_KEY")!, fq, {
-          issueAuthor: async (o, rp, n) => {
-            const it = await githubFetch(`https://api.github.com/repos/${encodeURIComponent(o)}/${encodeURIComponent(rp)}/issues/${n}`);
-            return it?.user?.type === "User" ? it.user.login : null;
-          },
-        });
-        return { candidates: r.candidates, cost: 0, detail: r.detail };
-      } });
+    if (!tasks.length) {
+      const message = requested.has("firecrawl")
+        ? "Firecrawl reads known pages. It does not discover people."
+        : "No enabled people sources for this request";
+      return new Response(JSON.stringify({ error: message, enabled }), { status: 422, headers });
     }
 
-    if (!tasks.length) {
-      return new Response(JSON.stringify({ error: "No enabled people sources for this request", enabled }), { status: 422, headers });
+    const quote = quotePeopleSearch([...requested].filter((source) => source !== "firecrawl" && enabled[source]));
+    if (quote.parts.length) {
+      const spendClient = createClient(getEnv("SUPABASE_URL")!, getEnv("SUPABASE_SERVICE_ROLE_KEY")!);
+      const idempotencyKey = typeof body.idempotency_key === "string" && body.idempotency_key.trim()
+        ? body.idempotency_key.trim().slice(0, 80)
+        : crypto.randomUUID();
+      const reserved = await reserveSpend((args) => spendClient.rpc("sourcing_reserve_spend", args), {
+        userId: user.id,
+        email: user.email,
+        parts: quote.parts,
+        idempotencyKey,
+        requireCap: body.require_spend_cap === true,
+      });
+      if (!reserved.ok) return new Response(JSON.stringify(reserved.body), { status: reserved.status, headers });
     }
+    const pilot = await checkPilotAccess(user.id, "search");
+    if (!pilot.allowed) throw { status: pilot.status, body: pilot.body };
 
     const timings: Record<string, number> = {};
     const settled = await Promise.allSettled(tasks.map(async (t) => {
@@ -220,14 +232,22 @@ serve(async (req) => {
     candidates = await addTalentFlags(candidates as any[]);
     timings.talent_flags = Date.now() - tFlags;
 
-    // Firecrawl profile enrichment: scrape a few personal sites/blogs for scoring evidence (fail soft, capped).
-    if (enabled.firecrawl && requested.has("firecrawl")) {
+    if (requested.has("firecrawl")) {
+      sources.firecrawl = {
+        ...(sources.firecrawl || { count: 0, est_cost_usd: 0 }),
+        error: "Firecrawl reads known pages. It does not discover people, so it was not called.",
+      };
+    }
+
+    // Known-page reads are explicit. They do not run as part of discovery.
+    if (body.read_known_pages === true && enabled.firecrawl) {
       const kw = extractSearchTerms(query, filters).keywords;
       const targets = (candidates as any[]).filter((c) => isPersonalSiteUrl(c.blog_url)).slice(0, FIRECRAWL_LIMITS.scrapes);
       const ev = await Promise.allSettled(targets.map((c) => withTimeout(firecrawlScrapeEvidence(getEnv("FIRECRAWL_API_KEY")!, String(c.blog_url).startsWith("http") ? c.blog_url : `https://${c.blog_url}`), POST_STEP_TIMEOUT_MS, "firecrawl scrape timed out")));
       let scraped = 0;
       ev.forEach((r, i) => {
-        const text = r.status === "fulfilled" ? r.value : null;
+        const raw = r.status === "fulfilled" ? r.value : null;
+        const text = raw ? sanitizeUntrusted(raw, 2000) : "";
         if (!text) return;
         scraped++;
         const c = targets[i];

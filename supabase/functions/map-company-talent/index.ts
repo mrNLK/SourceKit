@@ -2,11 +2,13 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getCorsHeaders } from "../_shared/cors.ts";
 import { requireAuth, authErrorResponse } from "../_shared/auth.ts";
+import { checkPilotAccess } from "../_shared/pilot.ts";
+import { reserveSpend } from "../_shared/sourcing/guard.ts";
+import { quoteDeepSearch } from "../_shared/sourcing/spend.ts";
 import {
   findAllCreatePeopleRun, findAllGetResult, websetCreatePeople, websetGetPeople,
 } from "../_shared/providers/clients.ts";
 import { clamp, isParallelPeopleEnabled } from "../_shared/providers/flags.ts";
-import { COST } from "../_shared/providers/persist.ts";
 import { persistCandidates } from "../_shared/providers/store.ts";
 import type { FindAllGenerator } from "../_shared/providers/requests.ts";
 
@@ -39,7 +41,7 @@ serve(async (req) => {
     const parallelOk = isParallelPeopleEnabled(getEnv) && !!getEnv("PARALLEL_API_KEY");
     const exaKey = getEnv("EXA_API_KEY");
 
-    const { user } = await requireAuth(req, action === "start" ? { usage: "search" } : {});
+    const { user } = await requireAuth(req);
     const supabase = createClient(getEnv("SUPABASE_URL")!, getEnv("SUPABASE_SERVICE_ROLE_KEY")!);
 
     if (action === "start") {
@@ -50,19 +52,33 @@ serve(async (req) => {
 
       const engine = body.engine ?? (parallelOk ? "findall" : "webset");
       const matchLimit = clamp(body.match_limit ?? body.max_results, 5, MAX_MATCHES, 25);
+      const generator: FindAllGenerator = ["preview", "base", "core", "pro"].includes(body.generator) ? body.generator : "base";
+      if (engine === "findall" && !parallelOk) return reply({ error: "Parallel people sources are disabled (PARALLEL_PEOPLE_SOURCES_ENABLED)" }, 422);
+      if (engine === "webset" && !exaKey) return reply({ error: "EXA_API_KEY not configured" }, 500);
+      if (engine !== "findall" && engine !== "webset") return reply({ error: "engine must be findall or webset" }, 400);
+
+      const quote = quoteDeepSearch(engine, generator, matchLimit);
+      const idempotencyKey = typeof body.idempotency_key === "string" && body.idempotency_key.trim()
+        ? body.idempotency_key.trim().slice(0, 80)
+        : crypto.randomUUID();
+      const reserved = await reserveSpend((args) => supabase.rpc("sourcing_reserve_spend", args), {
+        userId: user.id,
+        email: user.email,
+        parts: quote.parts,
+        idempotencyKey,
+        requireCap: body.require_spend_cap === true,
+      });
+      if (!reserved.ok) return reply(reserved.body, reserved.status);
+      const pilot = await checkPilotAccess(user.id, "search");
+      if (!pilot.allowed) throw { status: pilot.status, body: pilot.body };
+
       const input = { role, company, location };
       let external: { id: string; status: string };
-      let est = 0;
+      const est = quote.totalUsd;
       if (engine === "findall") {
-        if (!parallelOk) return reply({ error: "Parallel people sources are disabled (PARALLEL_PEOPLE_SOURCES_ENABLED)" }, 422);
-        const generator: FindAllGenerator = ["preview", "base", "core", "pro"].includes(body.generator) ? body.generator : "base";
         external = await findAllCreatePeopleRun(getEnv("PARALLEL_API_KEY")!, input, { generator, matchLimit });
-        est = COST.findAllRun(generator, matchLimit);
-      } else if (engine === "webset") {
-        if (!exaKey) return reply({ error: "EXA_API_KEY not configured" }, 500);
-        external = await websetCreatePeople(exaKey, input, matchLimit, clamp(body.max_people_per_company, 1, 50, 10));
       } else {
-        return reply({ error: "engine must be findall or webset" }, 400);
+        external = await websetCreatePeople(exaKey!, input, matchLimit, clamp(body.max_people_per_company, 1, 50, 10));
       }
       const provider = engine === "findall" ? "parallel_findall" : "exa_webset";
       const { data: run, error } = await supabase.from("sourcing_runs").insert({
